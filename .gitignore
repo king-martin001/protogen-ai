@@ -1,0 +1,20 @@
+﻿node_modules/
+
+# Private API keys and environment settings
+.env
+.env.*
+!.env.example
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+*.tmp
+*.bak
+
+# Build output
+dist/
+coverage/
