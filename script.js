@@ -1,12 +1,12 @@
 /* =========================================================
-   PROTOGEN AI — MAIN SCRIPT
-   Apple-style orb | Continuous voice | Synchronized answers
+   PROTOGEN AI — COMPLETE MAIN SCRIPT
+   Streaming answers | Synchronized speech | Apple-style orb
    ========================================================= */
 
 "use strict";
 
 /* =========================================================
-   HTML ELEMENTS
+   A. HTML ELEMENTS
 ========================================================= */
 
 const assistant = document.getElementById("assistant");
@@ -87,41 +87,20 @@ function setState(state, message = "") {
 
 /* =========================================================
    COMPOSER VISIBILITY
-   The typing box stays hidden unless the text icon is pressed.
 ========================================================= */
 
 function hideComposer() {
-  if (!composer) return;
-
-  composer.hidden = true;
-  composer.setAttribute("aria-hidden", "true");
-  composer.style.setProperty("display", "none", "important");
-
-  if (assistant) {
-    assistant.classList.remove("typing");
-  }
+  if (composer) composer.hidden = true;
 }
 
 function showComposer() {
   if (!composer) return;
-
   composer.hidden = false;
-  composer.removeAttribute("aria-hidden");
-  composer.style.removeProperty("display");
-
-  if (assistant) {
-    assistant.classList.add("typing");
-  }
-
-  questionInput.focus({
-    preventScroll: true
-  });
+  questionInput.focus({ preventScroll: true });
 }
 
 /* =========================================================
    TEXT ICON
-   Press once to show the composer.
-   Press again to hide it.
 ========================================================= */
 
 if (chatButton) {
@@ -134,43 +113,14 @@ if (chatButton) {
   });
 }
 
-/* Keep the composer hidden when PROTOGEN first loads. */
 hideComposer();
 
 /* =========================================================
    ANSWER DISPLAY
-   Text appears in groups of two sentences.
-   Each group is displayed when its audio is about to play.
 ========================================================= */
 
 function styleAnswerBubble(bubble) {
-  if (!bubble) return;
-
-  bubble.style.fontSize = "16px";
-  bubble.style.fontWeight = "800";
-  bubble.style.lineHeight = "1.5";
-  bubble.style.textAlign = "center";
-  bubble.style.width = "100%";
-  bubble.style.maxWidth = "100%";
-  bubble.style.margin = "0 auto";
-  bubble.style.opacity = "1";
-  bubble.style.transition = "none";
-}
-
-function addMessage(text, role, provider = "") {
-  if (!conversation || role !== "bot") return null;
-
-  const bubble = createAnswerDisplay(provider);
-
-  if (!bubble) return null;
-
-  bubble.dataset.completeAnswer = String(text || "").trim();
-  bubble.textContent = bubble.dataset.completeAnswer;
-
-  conversation.replaceChildren(bubble);
-  conversation.scrollTop = conversation.scrollHeight;
-
-  return bubble;
+  if (bubble) bubble.style.opacity = "1";
 }
 
 function createAnswerDisplay(provider = "") {
@@ -199,37 +149,138 @@ function createAnswerDisplay(provider = "") {
     }
   });
 
-  // Do not display the bubble yet.
   return bubble;
 }
 
 function appendAnswerGroup(bubble, group) {
   if (!bubble || !group) return;
 
-  styleAnswerBubble(bubble);
+  spokenNow = group;
+  bubble.dataset.shown = ((bubble.dataset.shown || "") + " " + group).trim();
+  renderRich(bubble, bubble.dataset.shown);
 
-  // Display only the current two-sentence group.
-  bubble.textContent = group;
-
-  if (conversation && !bubble.isConnected) {
-    conversation.replaceChildren(bubble);
-  }
+  if (!bubble.isConnected) conversation.appendChild(bubble);
 
   conversation.scrollTop = conversation.scrollHeight;
 }
 
-async function hideAnswerGroup(bubble, generation) {
-  if (!bubble || generation !== speechGeneration) return;
+async function hideAnswerGroup() {
+  /* Answers now stay in the chat history. */
+}
 
-  // Start the five-second countdown only after the audio has finished.
-  await new Promise(resolve => setTimeout(resolve, 5000));
+/* ---------- Chat rendering helpers ---------- */
+function renderRich(el, text) {
+  const clean = String(text || "").replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, "");
+  const re = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"])/g;
+  const nodes = [];
+  let last = 0, m;
 
-  if (generation !== speechGeneration) return;
-
-  // Completely remove the answer group from the page.
-  if (bubble.isConnected) {
-    bubble.remove();
+  while ((m = re.exec(clean)) !== null) {
+    if (m.index > last) nodes.push(document.createTextNode(clean.slice(last, m.index)));
+    const a = document.createElement("a");
+    a.href = m[2] || m[3];
+    a.textContent = m[1] || m[3];
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.addEventListener("click", e => e.stopPropagation());
+    nodes.push(a);
+    last = re.lastIndex;
   }
+  if (last < clean.length) nodes.push(document.createTextNode(clean.slice(last)));
+  el.replaceChildren(...nodes);
+}
+
+function addUserMessage(text) {
+  const el = document.createElement("div");
+  el.className = "message user";
+  el.textContent = text;
+  conversation.appendChild(el);
+  conversation.scrollTop = conversation.scrollHeight;
+}
+
+function svgIcon(d) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS(ns, "path");
+  p.setAttribute("d", d);
+  svg.appendChild(p);
+  return svg;
+}
+
+function renderSources(bubble, sources) {
+  if (!bubble || !bubble.isConnected || !Array.isArray(sources)) return;
+
+  const items = [];
+  const seen = new Set();
+
+  for (const s of sources) {
+    const url = typeof s === "string" ? s : (s && (s.url || s.link));
+    if (!/^https?:\/\//i.test(url || "") || seen.has(url) || items.length >= 4) continue;
+    seen.add(url);
+    let host = url;
+    try { host = new URL(url).hostname.replace(/^www\./, ""); } catch {}
+    items.push({ url, host, title: (s && s.title) || host });
+  }
+
+  if (!items.length) return;
+
+  const box = document.createElement("div");
+  box.className = "sources";
+
+  const label = document.createElement("div");
+  label.className = "sources-label";
+  label.append(svgIcon("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"), document.createTextNode("Learn more:"));
+  box.appendChild(label);
+
+  items.forEach((item, i) => {
+    const a = document.createElement("a");
+    a.className = "source-card" + (i ? " extra" : "");
+    a.href = item.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    const thumb = document.createElement("span");
+    thumb.className = "thumb";
+    thumb.textContent = item.host.charAt(0).toUpperCase();
+    const txt = document.createElement("span");
+    txt.className = "txt";
+    const t = document.createElement("strong");
+    t.textContent = item.title;
+    const h = document.createElement("span");
+    h.className = "host";
+    h.textContent = item.host;
+    txt.append(t, h);
+    a.append(thumb, txt, svgIcon("M9 6l6 6-6 6"));
+    box.appendChild(a);
+  });
+
+  const actions = document.createElement("div");
+  actions.className = "src-actions";
+
+  const open = document.createElement("a");
+  open.className = "pill";
+  open.href = items[0].url;
+  open.target = "_blank";
+  open.rel = "noopener noreferrer";
+  open.append(svgIcon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9S14.5 18.5 12 21c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"), document.createTextNode("Open Link"));
+  actions.appendChild(open);
+
+  if (items.length > 1) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "pill";
+    more.textContent = "Show More ↓";
+    more.addEventListener("click", () => {
+      const expanded = box.classList.toggle("expanded");
+      more.textContent = expanded ? "Show Less ↑" : "Show More ↓";
+    });
+    actions.appendChild(more);
+  }
+
+  box.appendChild(actions);
+  bubble.after(box);
+  conversation.scrollTop = conversation.scrollHeight;
 }
 
 /* =========================================================
@@ -261,9 +312,7 @@ function chooseMaleVoice() {
   }
 
   return (
-    english.find(voice =>
-      /en-US/i.test(voice.lang)
-    ) ||
+    english.find(voice => /en-US/i.test(voice.lang)) ||
     english[0] ||
     null
   );
@@ -284,7 +333,7 @@ if (speechSupported) {
 }
 
 /* =========================================================
-   CLEAN TEXT BEFORE SPEAKING
+   B. CLEAN TEXT BEFORE SPEAKING
 ========================================================= */
 
 function prepareSpeech(text) {
@@ -339,7 +388,7 @@ function prepareSpeech(text) {
 
 /* =========================================================
    SENTENCE GROUPING
-   Two sentences are grouped together for display and speech.
+   Two sentences are displayed together.
 ========================================================= */
 
 function splitIntoSentences(text) {
@@ -376,9 +425,7 @@ function splitIntoDisplayGroups(text, sentencesPerGroup = 2) {
 
   for (let i = 0; i < sentences.length; i += sentencesPerGroup) {
     groups.push(
-      sentences
-        .slice(i, i + sentencesPerGroup)
-        .join(" ")
+      sentences.slice(i, i + sentencesPerGroup).join(" ")
     );
   }
 
@@ -405,9 +452,7 @@ function splitSpeech(text, maxLength = 185) {
       let part = "";
 
       for (const word of sentence.split(/\s+/)) {
-        const candidate = part
-          ? `${part} ${word}`
-          : word;
+        const candidate = part ? `${part} ${word}` : word;
 
         if (candidate.length > maxLength && part) {
           chunks.push(part);
@@ -418,7 +463,6 @@ function splitSpeech(text, maxLength = 185) {
       }
 
       if (part) chunks.push(part);
-
       continue;
     }
 
@@ -438,12 +482,45 @@ function splitSpeech(text, maxLength = 185) {
 
   return chunks;
 }
+
 /* =========================================================
    STOP ALL SPEECH
 ========================================================= */
 
+let spokenNow = "";
+
+function idleState() {
+  if (isListening) setState("listening", "Listening... speak naturally.");
+  else setState("", "Ready to help");
+}
+
+function normWords(t) {
+  return String(t || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+}
+
+// True when the mic is just hearing Protogen's own voice.
+function isEcho(heard) {
+  const h = normWords(heard);
+  if (!h.length) return true;
+  const spoken = new Set(normWords(spokenNow));
+  const hits = h.filter(w => spoken.has(w)).length;
+  return hits / h.length >= 0.6;
+}
+
+// Voice barge-in: cancel thinking/streaming/speech immediately.
+function interruptNow() {
+  if (chatAbortController) {
+    chatAbortController.abort();
+    chatAbortController = null;
+  }
+  stopSpeaking();
+  requestInProgress = false;
+  setState("listening", "Listening... speak naturally.");
+}
+
 function stopSpeaking() {
   speechGeneration++;
+  spokenNow = "";
   speechActive = false;
 
   if (currentAudio) {
@@ -543,60 +620,7 @@ function playAudioBlob(blob, generation) {
 }
 
 /* =========================================================
-   GROQ NATURAL VOICE
-========================================================= */
-
-async function speakWithGroq(text, generation) {
-  const chunks = splitSpeech(text, 185);
-
-  for (const chunk of chunks) {
-    if (generation !== speechGeneration) return;
-
-    const response = await fetch("/api/speech", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        text: chunk
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(65000)
-    });
-
-    if (!response.ok) {
-      let message = `Voice service returned HTTP ${response.status}.`;
-
-      try {
-        const raw = await response.text();
-        const data = raw ? JSON.parse(raw) : {};
-
-        if (data.error) {
-          message = data.error;
-        }
-      } catch (error) {
-        console.warn("Could not read speech error:", error);
-      }
-
-      throw new Error(message);
-    }
-
-    const blob = await response.blob();
-
-    if (!blob.size) {
-      throw new Error("Voice service returned empty audio.");
-    }
-
-    if (generation !== speechGeneration) return;
-
-    setState("speaking", "Bro is speaking...");
-
-    await playAudioBlob(blob, generation);
-  }
-}
-
-/* =========================================================
-   BROWSER VOICE FALLBACK
+   C. BROWSER VOICE FALLBACK
 ========================================================= */
 
 function speakWithBrowser(text, generation) {
@@ -656,7 +680,7 @@ function speakWithBrowser(text, generation) {
 
       utterance.onstart = () => {
         if (generation === speechGeneration) {
-          setState("speaking", "Bro is speaking...");
+          setState("speaking", "Protogen is speaking...");
         }
       };
 
@@ -694,8 +718,8 @@ function speakWithBrowser(text, generation) {
 }
 
 /* =========================================================
-   SYNCHRONIZED ANSWER PLAYBACK
-   Display two sentences, speak them, then continue.
+   NORMAL ANSWER PLAYBACK
+   Used when someone clicks an answer to replay it.
 ========================================================= */
 
 async function speak(text, bubble = null) {
@@ -712,6 +736,7 @@ async function speak(text, bubble = null) {
 
   if (displayBubble) {
     displayBubble.textContent = "";
+    displayBubble.dataset.shown = "";
     displayBubble.dataset.completeAnswer = clean;
     styleAnswerBubble(displayBubble);
   }
@@ -733,7 +758,6 @@ async function speak(text, bubble = null) {
 
       const group = groups[i];
 
-      // Prepare and play the audio before moving to the next group.
       if (!useBrowserVoice) {
         try {
           const chunks = splitSpeech(group, 185);
@@ -763,12 +787,11 @@ async function speak(text, bubble = null) {
 
             if (generation !== speechGeneration) return;
 
-            // Reveal the two sentences when Bro starts speaking.
             appendAnswerGroup(displayBubble, group);
 
             setState(
               "speaking",
-              `Bro is speaking... ${i + 1} of ${groups.length}`
+              `Protogen is speaking... ${i + 1} of ${groups.length}`
             );
 
             await playAudioBlob(blob, generation);
@@ -782,7 +805,6 @@ async function speak(text, bubble = null) {
         }
       }
 
-      // Browser voice fallback.
       if (useBrowserVoice) {
         if (generation !== speechGeneration) return;
 
@@ -790,7 +812,7 @@ async function speak(text, bubble = null) {
 
         setState(
           "speaking",
-          `Bro is speaking... ${i + 1} of ${groups.length}`
+          `Protogen is speaking... ${i + 1} of ${groups.length}`
         );
 
         await speakWithBrowser(group, generation);
@@ -798,147 +820,186 @@ async function speak(text, bubble = null) {
 
       if (generation !== speechGeneration) return;
 
-      // Hide this group five seconds after Bro finishes speaking.
-      await hideAnswerGroup(displayBubble, generation);
     }
 
     if (generation !== speechGeneration) return;
 
+    hideAnswerGroup(displayBubble, generation);
+
     speechActive = false;
-    setState("", "Ready to help");
+    idleState();
     scheduleListeningRestart();
 
   } catch (error) {
     if (generation !== speechGeneration) return;
 
-    console.error("Speech playback failed:", error);
-
+    console.error("Replay speech error:", error);
     speechActive = false;
     setState("", "Voice playback failed.");
     scheduleListeningRestart();
   }
 }
+
+
 /* =========================================================
-   AUTOMATIC LISTENING RESTART
+   STREAMING SENTENCE QUEUE
+   Receives answer groups while the server is still responding.
 ========================================================= */
+function createAnswerGroupQueue() {
+  const items = [];
+  const waiters = [];
 
-function scheduleListeningRestart() {
-  if (!autoListenEnabled) return;
+  let closed = false;
+  let failure = null;
 
-  if (listeningRestartTimer) {
-    clearTimeout(listeningRestartTimer);
-  }
+  return {
+    push(item) {
+      if (closed) return;
 
-  listeningRestartTimer = window.setTimeout(() => {
-    listeningRestartTimer = null;
+      if (waiters.length) {
+        waiters.shift().resolve({
+          value: item,
+          done: false
+        });
+      } else {
+        items.push(item);
+      }
+    },
 
-    if (!autoListenEnabled) return;
-    if (requestInProgress) return;
-    if (speechActive) return;
-    if (isListening) return;
+    close() {
+      closed = true;
 
-    beginRecognition();
-  }, 600);
+      while (waiters.length) {
+        waiters.shift().resolve({ done: true });
+      }
+    },
+
+    fail(error) {
+      failure = error;
+      closed = true;
+
+      while (waiters.length) {
+        waiters.shift().reject(error);
+      }
+    },
+
+    next() {
+      if (items.length) {
+        return Promise.resolve({
+          value: items.shift(),
+          done: false
+        });
+      }
+
+      if (failure) {
+        return Promise.reject(failure);
+      }
+
+      if (closed) {
+        return Promise.resolve({ done: true });
+      }
+
+      return new Promise((resolve, reject) => {
+        waiters.push({ resolve, reject });
+      });
+    },
+
+    [Symbol.asyncIterator]() {
+      return this;
+    }
+  };
 }
 
 /* =========================================================
-   STOP RECOGNITION
+   SENTENCE GROUPER
+   Converts incoming tokens into groups of two sentences.
 ========================================================= */
 
-function stopRecognition() {
-  if (silenceTimer) {
-    clearTimeout(silenceTimer);
-    silenceTimer = null;
-  }
+function createSentenceGrouper(queue) {
+  let sentences = [];
+  let pendingText = "";
+  let firstGroupSent = false;
 
-  if (listeningRestartTimer) {
-    clearTimeout(listeningRestartTimer);
-    listeningRestartTimer = null;
-  }
+  function addSentence(sentence) {
+    if (!sentence.trim()) return;
 
-  if (recognition) {
-    try {
-      recognition.stop();
-    } catch (error) {
-      console.warn("Recognition already stopped:", error);
+    sentences.push(sentence.trim());
+
+    // The first group starts speech as early as possible.
+    const ready = firstGroupSent
+      ? sentences.length === 2
+      : sentences.join(" ").length >= 25;
+
+    if (ready) {
+      queue.push(sentences.join(" "));
+      sentences = [];
+      firstGroupSent = true;
     }
   }
 
-  isListening = false;
+  function extractSentences(flush = false) {
+    const pattern = /[.!?]+(?:["')\]]*)?(?=\s|$)/g;
 
-  if (voiceButton) {
-    voiceButton.setAttribute(
-      "aria-label",
-      "Start voice input"
-    );
+    let match;
+    let lastIndex = 0;
+
+    while ((match = pattern.exec(pendingText)) !== null) {
+      const end = pattern.lastIndex;
+
+      addSentence(pendingText.slice(lastIndex, end));
+
+      lastIndex = end;
+
+      while (/\s/.test(pendingText[lastIndex] || "")) {
+        lastIndex++;
+      }
+    }
+
+    pendingText = pendingText.slice(lastIndex);
+
+    if (flush && pendingText.trim()) {
+      addSentence(pendingText);
+      pendingText = "";
+    }
   }
+
+  return {
+    addToken(text) {
+      pendingText += text;
+      extractSentences();
+    },
+
+    finish() {
+      extractSentences(true);
+
+      if (sentences.length) {
+        queue.push(sentences.join(" "));
+        sentences = [];
+      }
+    }
+  };
 }
 
 /* =========================================================
-   STOP CONTROL
-========================================================= */
-
-if (stopButton) {
-  stopButton.addEventListener("click", () => {
-    autoListenEnabled = false;
-
-    stopRecognition();
-    stopSpeaking();
-
-    if (chatAbortController) {
-      chatAbortController.abort();
-    }
-
-    setState("", "Stopped.");
-  });
-}
-
-/* =========================================================
-   KEYBOARD SHORTCUTS
-========================================================= */
-
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape") {
-    autoListenEnabled = false;
-
-    stopRecognition();
-    stopSpeaking();
-
-    if (chatAbortController) {
-      chatAbortController.abort();
-    }
-
-    setState("", "Stopped.");
-  }
-});
-
-/* =========================================================
-   READ SERVER RESPONSES SAFELY
+   D. READ SERVER JSON RESPONSES
 ========================================================= */
 
 async function readServerResponse(response) {
   const raw = await response.text();
 
-  let data;
+  let data = {};
 
   try {
     data = raw ? JSON.parse(raw) : {};
   } catch {
-    throw new Error(
-      `Invalid server response (HTTP ${response.status}).`
-    );
+    throw new Error("The server returned invalid JSON.");
   }
 
   if (!response.ok) {
-    const message =
+    throw new Error(
       data.error ||
       data.details ||
-      "Something went wrong.";
-
-    throw new Error(
-      typeof message === "string"
-        ? message
-        : JSON.stringify(message)
+      `Server returned HTTP ${response.status}.`
     );
   }
 
@@ -946,307 +1007,785 @@ async function readServerResponse(response) {
 }
 
 /* =========================================================
-   SEND QUESTION TO PROTOGEN AI
+   READ THE STREAMING ENDPOINT
+   Server events: meta, token, done, error.
 ========================================================= */
 
-async function answerQuestion(question, fromTypingBox = false) {
-  question = String(question || "").trim();
+async function readStreamingResponse(response, signal, queue) {
+  if (!response.ok) {
+    const raw = await response.text();
 
-  if (!question || requestInProgress) return;
+    let message = `Server returned HTTP ${response.status}.`;
 
-  // Stop any previous speech.
-  stopSpeaking();
+    try {
+      const data = raw ? JSON.parse(raw) : {};
+      message = data.error || data.details || message;
+    } catch {}
 
-  requestInProgress = true;
-  chatAbortController = new AbortController();
-
-  // Typed questions clear the previous answer and hide the composer
-  // immediately, before the server request begins.
-  if (fromTypingBox) {
-    conversation.replaceChildren();
-    hideComposer();
+    throw new Error(message);
   }
 
-  setState("thinking", "Bro is thinking...");
+  if (!response.body) {
+    throw new Error("Streaming is not supported by this browser.");
+  }
 
-  questionInput.value = "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
 
-  try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        message: question,
-        history: chatHistory
-      }),
-      cache: "no-store",
-      signal: chatAbortController.signal
-    });
+  const grouper = createSentenceGrouper(queue);
 
-    const data = await readServerResponse(response);
+  let buffer = "";
+  let answer = "";
+  let finalEvent = null;
 
-    if (
-      typeof data.answer !== "string" ||
-      !data.answer.trim()
-    ) {
-      throw new Error("PROTOGEN received an empty answer.");
-    }
+  function processLine(line) {
+    if (!line.trim()) return;
 
-    const answer = data.answer.trim();
+    let event;
 
-    chatHistory.push(
-      {
-        role: "user",
-        text: question
-      },
-      {
-        role: "model",
-        text: answer
-      }
-    );
-
-    if (chatHistory.length > 20) {
-      chatHistory = chatHistory.slice(-20);
-    }
-
-    const provider = data.provider || data.model || "AI";
-
-    // Prepare the answer without displaying it yet.
-    const bubble = createAnswerDisplay(provider);
-
-    if (bubble) {
-      bubble.dataset.completeAnswer = answer;
-    }
-
-    console.log("Answered by:", provider);
-
-    // The answer appears only when Bro begins speaking.
-    await speak(answer, bubble);
-
-  } catch (error) {
-    if (error.name === "AbortError") {
-      setState("", "Request stopped.");
+    try {
+      event = JSON.parse(line);
+    } catch {
+      console.warn("PROTOGEN ignored a malformed stream line.");
       return;
     }
 
-    console.error("PROTOGEN error:", error);
-
-    const message =
-      "Sorry, I couldn't process that. " + error.message;
-
-    // Keep the error answer hidden until its speech begins too.
-    const bubble = createAnswerDisplay();
-
-    if (bubble) {
-      bubble.dataset.completeAnswer = message;
+    if (event.type === "meta") {
+      console.log(
+        "PROTOGEN streaming provider:",
+        event.provider,
+        "Model:",
+        event.model
+      );
     }
 
-    setState("", "Connection problem.");
+    if (event.type === "token") {
+      const token = event.text || "";
 
-    await speak(message, bubble);
+      answer += token;
+      grouper.addToken(token);
+    }
 
-  } finally {
-    requestInProgress = false;
-    chatAbortController = null;
+    if (event.type === "done") {
+      finalEvent = event;
 
-    // IMPORTANT:
-    // Do not show the composer here.
-    // It stays hidden until the user presses the text icon.
+      if (typeof event.answer === "string") {
+        answer = event.answer;
+      }
+    }
 
-    if (
-      autoListenEnabled &&
-      !speechActive &&
-      !isListening
-    ) {
-      scheduleListeningRestart();
+    if (event.type === "error") {
+      throw new Error(event.error || event.message || "Streaming failed.");
     }
   }
+
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        throw new DOMException("Request stopped.", "AbortError");
+      }
+
+      const { value, done } = await reader.read();
+
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+
+      for (const line of lines) {
+        processLine(line);
+      }
+    }
+
+    buffer += decoder.decode();
+
+    if (buffer.trim()) {
+      processLine(buffer);
+    }
+
+    if (!answer.trim()) {
+      throw new Error(
+        "The streaming server returned an empty answer."
+      );
+    }
+
+    if (!finalEvent) {
+      console.warn("PROTOGEN stream ended without a final event; using the received text.");
+      finalEvent = {};
+    }
+
+    grouper.finish();
+
+    return {
+      answer: answer.trim(),
+      provider: finalEvent.provider || "AI",
+      model: finalEvent.model || "",
+      searchedInternet: Boolean(finalEvent.searchedInternet),
+      sources: finalEvent.sources || []
+    };
+
+  } catch (error) {
+    queue.fail(error);
+    throw error;
+
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/* LIVE STREAMING SPEECH PLAYBACK */
+
+async function speakStreamingGroups(queue, bubble) {
+  const generation = speechGeneration;
+
+  speechActive = true;
+
+  let useBrowserVoice = false;
+  let groupNumber = 0;
+
+  async function generateKokoroAudio(chunk) {
+    try {
+      const response = await fetch("/api/speech", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ text: chunk }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(65000)
+      });
+
+      if (!response.ok) {
+        throw new Error("Kokoro voice service unavailable.");
+      }
+
+      const blob = await response.blob();
+
+      if (!blob.size) {
+        throw new Error("Kokoro returned empty audio.");
+      }
+
+      return { blob };
+
+    } catch (error) {
+      return { error };
+    }
+  }
+
+  try {
+    setState("thinking", "Preparing voice...");
+
+    for await (const group of queue) {
+      if (generation !== speechGeneration) return;
+
+      groupNumber++;
+
+      if (useBrowserVoice) {
+        appendAnswerGroup(bubble, group);
+
+        setState(
+          "speaking",
+          `Protogen is speaking... Group ${groupNumber}`
+        );
+
+        await speakWithBrowser(group, generation);
+
+      } else {
+        const chunks = splitSpeech(group, 185);
+
+        let playedAnyChunk = false;
+        let browserHandledGroup = false;
+
+        if (chunks.length) {
+          // Generate the first chunk.
+          let nextAudio = generateKokoroAudio(chunks[0]);
+
+          for (let i = 0; i < chunks.length; i++) {
+            if (generation !== speechGeneration) return;
+
+            const result = await nextAudio;
+
+            if (generation !== speechGeneration) return;
+
+            if (result.error) {
+              console.warn(
+                "Switching to browser voice:",
+                result.error
+              );
+
+              useBrowserVoice = true;
+              browserHandledGroup = true;
+
+              if (!playedAnyChunk) {
+                appendAnswerGroup(bubble, group);
+
+                setState(
+                  "speaking",
+                  `Protogen is speaking... Group ${groupNumber}`
+                );
+
+                await speakWithBrowser(group, generation);
+
+              } else {
+                for (let j = i; j < chunks.length; j++) {
+                  if (generation !== speechGeneration) return;
+
+                  await speakWithBrowser(chunks[j], generation);
+                }
+              }
+
+              break;
+            }
+
+            if (!playedAnyChunk) {
+              appendAnswerGroup(bubble, group);
+            }
+
+            setState(
+              "speaking",
+              `Protogen is speaking... Group ${groupNumber}`
+            );
+
+            playedAnyChunk = true;
+
+            // Start playing the current chunk.
+            const playbackTask = playAudioBlob(
+              result.blob,
+              generation
+            );
+
+            // Prepare the next chunk while the current
+            // chunk is playing.
+            if (i + 1 < chunks.length) {
+              nextAudio = generateKokoroAudio(chunks[i + 1]);
+            }
+
+            await playbackTask;
+          }
+        }
+
+        // Handle an empty group safely.
+        if (!chunks.length) {
+          appendAnswerGroup(bubble, group);
+          await speakWithBrowser(group, generation);
+        }
+      }
+
+      if (generation !== speechGeneration) return;
+
+    }
+
+    if (generation !== speechGeneration) return;
+
+    // Last text lingers 5s without blocking listening.
+    hideAnswerGroup(bubble, generation);
+
+    speechActive = false;
+    idleState();
+    scheduleListeningRestart();
+
+  } catch (error) {
+    if (generation !== speechGeneration) return;
+
+    console.error("Live speech error:", error);
+
+    speechActive = false;
+    setState("", "Voice playback failed.");
+    scheduleListeningRestart();
+  }
+}
+
+
+
+/* =========================================================
+   E. SEND QUESTION TO PROTOGEN AI
+   Streaming answers + speech queue
+========================================================= */
+function getSportsDashboardUrl(message) {
+    const text = String(message || "").toLowerCase().trim();
+
+    if (!text) return null;
+
+    const dashboardIntent =
+        /\b(open|show|display|launch|go to|take me to|bring up|navigate to|visit)\b.*\b(sports?|dashboard|scoreboard|sport center|sport centre)\b|\b(sports? dashboard|sports? page|scoreboard)\b/;
+
+    const sports = {
+        football: /\b(football|soccer|premier league|la liga|serie a|bundesliga|champions league|europa league|fifa)\b/,
+        basketball: /\b(basketball|nba|wnba)\b/,
+        tennis: /\b(tennis|wimbledon|atp|wta)\b/,
+        cricket: /\b(cricket|ipl|test match|t20)\b/,
+        formula1: /\b(formula 1|formula one|f1)\b/,
+        rugby: /\b(rugby)\b/,
+        baseball: /\b(baseball|mlb)\b/,
+        "american-football": /\b(american football|nfl|super bowl)\b/,
+        hockey: /\b(ice hockey|nhl)\b/,
+        volleyball: /\b(volleyball)\b/,
+        golf: /\b(golf|pga tour)\b/,
+        mma: /\b(mma|ufc|boxing|boxer)\b/,
+        motorsport: /\b(motorsport|nascar|motogp|rally racing)\b/,
+        esports: /\b(esports|e-sports|league of legends|valorant|dota 2)\b/
+    };
+
+    const sportsIntent =
+        /\b(fixtures?|matches|scores?|results?|standings|tables?|league table|schedule|upcoming games|live games|live score|who won|match today)\b/;
+
+    const isDashboardRequest = dashboardIntent.test(text);
+    const isSportsInformationRequest = sportsIntent.test(text);
+
+    if (!isDashboardRequest && !isSportsInformationRequest) return null;
+
+    let selectedSport = "all";
+
+    for (const [sport, pattern] of Object.entries(sports)) {
+        if (pattern.test(text)) {
+            selectedSport = sport;
+            break;
+        }
+    }
+
+    let view = "home";
+
+    if (/\b(standings|table|tables|league table)\b/.test(text)) {
+        view = "standings";
+    } else if (/\b(fixtures?|schedule|upcoming)\b/.test(text)) {
+        view = "fixtures";
+    } else if (/\b(results?|who won)\b/.test(text)) {
+        view = "results";
+    } else if (/\b(live|currently playing)\b/.test(text)) {
+        view = "live";
+    }
+
+    const params = new URLSearchParams({
+        sport: selectedSport,
+        view,
+        query: message
+    });
+
+    return "/sports.html?" + params.toString();
+}
+async function answerQuestion(question, fromTyping = false) {
+
+      const sportsUrl = getSportsDashboardUrl(question);
+
+    if (sportsUrl) {
+        window.location.assign(sportsUrl);
+        return;
+    }
+    const message = String(question || "").trim();
+
+    if (!message) return;
+
+// A new question cancels the previous request and speech immediately.
+    if (chatAbortController) {
+        chatAbortController.abort();
+        chatAbortController = null;
+    }
+
+    stopSpeaking();
+    requestInProgress = true;
+
+    const controller = new AbortController();
+    chatAbortController = controller;
+
+    // Hide the typing box immediately after submission.
+    if (fromTyping) {
+        questionInput.value = "";
+        hideComposer();
+    }
+
+    addUserMessage(message);
+
+    // Mic stays on so the user can interrupt.
+
+    setState("thinking", "Protogen is thinking...");
+
+    const queue = createAnswerGroupQueue();
+    const bubble = createAnswerDisplay();
+
+    // Start speech playback while the answer streams.
+    const speechTask = speakStreamingGroups(queue, bubble);
+
+    try {
+        const response = await fetch("/api/chat/stream", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                message: message,
+                history: chatHistory.slice(-16)
+            }),
+            cache: "no-store",
+            signal: controller.signal
+        });
+
+        // Read the incoming streaming answer.
+        const result = await readStreamingResponse(
+            response,
+            controller.signal,
+            queue
+        );
+
+        // Save the conversation history.
+        chatHistory.push({
+            role: "user",
+            content: message
+        });
+
+        chatHistory.push({
+            role: "assistant",
+            content: result.answer
+        });
+
+        chatHistory = chatHistory.slice(-16);
+
+        // Save the complete answer for replay.
+        bubble.dataset.completeAnswer = prepareSpeech(result.answer);
+        bubble.dataset.provider = result.provider || "AI";
+        renderSources(bubble, result.sources);
+
+        console.log("PROTOGEN complete answer:", result.answer);
+        console.log("PROTOGEN provider:", result.provider);
+        console.log("PROTOGEN model:", result.model);
+        console.log("Internet search used:", result.searchedInternet);
+
+        if (result.sources && result.sources.length > 0) {
+            console.log("PROTOGEN sources:", result.sources);
+        }
+
+        // Tell the speech queue that the answer is complete.
+        queue.close();
+
+        // Wait until Protogen finishes speaking.
+        await speechTask;
+
+    } catch (error) {
+        queue.fail(error);
+
+        if (error.name === "AbortError" || controller.signal.aborted) {
+            console.log("PROTOGEN request stopped.");
+            return;
+        }
+
+        console.error("PROTOGEN request failed:", error);
+
+        if (bubble.isConnected) {
+            bubble.remove();
+        }
+
+        const errorBubble = createAnswerDisplay();
+
+        if (errorBubble) {
+            errorBubble.textContent =
+                "Sorry, I couldn't complete that request. " +
+                (error.message || "Please try again.");
+
+            errorBubble.dataset.completeAnswer = "";
+            conversation.appendChild(errorBubble);
+        }
+
+        setState("", "Something went wrong. Try again.");
+
+    } finally {
+        const isCurrent = chatAbortController === controller;
+
+        if (isCurrent) {
+            chatAbortController = null;
+            requestInProgress = false;
+        }
+
+        if (isCurrent && !speechActive && !controller.signal.aborted) {
+            if (statusText.textContent === "Protogen is thinking...") {
+                idleState();
+            }
+            scheduleListeningRestart();
+        }
+    }
 }
 
 /* =========================================================
    TEXT INPUT SUPPORT
-   Enter and the Send button both submit this form.
+   Enter and Send both submit the form.
 ========================================================= */
 
-composer.addEventListener("submit", event => {
-  event.preventDefault();
+if (composer) {
+    composer.addEventListener("submit", event => {
+        event.preventDefault();
 
-  const question = questionInput.value.trim();
+        const question = questionInput.value.trim();
 
-  if (!question || requestInProgress) return;
+if (!question) return;
 
-  answerQuestion(question, true);
+answerQuestion(question, true);
+    });
+}
+
+/* =========================================================
+   F. AUTOMATIC LISTENING RESTART
+========================================================= */
+function scheduleListeningRestart() {
+    if (!autoListenEnabled) return;
+
+    if (listeningRestartTimer) {
+        clearTimeout(listeningRestartTimer);
+    }
+
+    listeningRestartTimer = window.setTimeout(() => {
+        listeningRestartTimer = null;
+
+        if (!autoListenEnabled) return;
+        if (isListening) return;
+
+        // Keep listening even while Protogen is thinking or speaking.
+        beginRecognition();
+
+    }, 600);
+}
+
+/* =========================================================
+   STOP RECOGNITION
+========================================================= */
+
+function stopRecognition() {
+    if (silenceTimer) {
+        clearTimeout(silenceTimer);
+        silenceTimer = null;
+    }
+
+    if (listeningRestartTimer) {
+        clearTimeout(listeningRestartTimer);
+        listeningRestartTimer = null;
+    }
+
+    if (recognition) {
+        try {
+            recognition.stop();
+        } catch (error) {
+            console.warn("Recognition already stopped:", error);
+        }
+    }
+
+    isListening = false;
+
+    if (voiceButton) {
+        voiceButton.setAttribute(
+            "aria-label",
+            "Start voice input"
+        );
+    }
+}
+
+/* =========================================================
+   STOP CONTROL
+========================================================= */
+
+function stopEverything() {
+    autoListenEnabled = false;
+
+    stopRecognition();
+    stopSpeaking();
+
+    if (chatAbortController) {
+        chatAbortController.abort();
+        chatAbortController = null;
+    }
+
+    requestInProgress = false;
+
+    hideComposer();
+
+    if (conversation) {
+        conversation.replaceChildren();
+    }
+
+    setState("", "Stopped.");
+}
+
+if (stopButton) {
+    stopButton.addEventListener("click", stopEverything);
+}
+
+/* =========================================================
+   KEYBOARD SHORTCUTS
+========================================================= */
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        const dlg = document.getElementById("utilityDialog");
+        const mnu = document.querySelector(".menu-container");
+
+        // Escape closes an open dialog or menu without stopping Protogen.
+        if ((dlg && dlg.open) || (mnu && mnu.open)) return;
+
+        stopEverything();
+    }
 });
+
 /* =========================================================
    START SPEECH RECOGNITION
 ========================================================= */
 
 function beginRecognition() {
-  if (!SpeechRecognition) {
-    setState(
-      "",
-      "Voice recognition is unavailable. Use Chrome or Edge."
-    );
-
-    return;
-  }
-
-  if (!autoListenEnabled) return;
-  if (isListening) return;
-
-  if (requestInProgress || speechActive) {
-    return;
-  }
-
-  const activeRecognition = new SpeechRecognition();
-
-  recognition = activeRecognition;
-
-  activeRecognition.lang = "en-US";
-  activeRecognition.continuous = true;
-  activeRecognition.interimResults = true;
-  activeRecognition.maxAlternatives = 1;
-
-  let finalTranscript = "";
-
-  isListening = true;
-
-  voiceButton.setAttribute(
-    "aria-label",
-    "Stop voice input"
-  );
-
-  setState("listening", "Listening... speak naturally.");
-
-  activeRecognition.onresult = event => {
-    let interimTranscript = "";
-
-    for (
-      let i = event.resultIndex;
-      i < event.results.length;
-      i++
-    ) {
-      const result = event.results[i];
-      const transcript = result[0].transcript.trim();
-
-      if (result.isFinal && transcript) {
-        finalTranscript +=
-          (finalTranscript ? " " : "") + transcript;
-      } else if (transcript) {
-        interimTranscript += transcript + " ";
-      }
+    if (!SpeechRecognition) {
+        setState(
+            "",
+            "Voice recognition is unavailable. Use Chrome or Edge."
+        );
+        return;
     }
 
-    if (interimTranscript) {
-      statusText.textContent =
-        "Hearing: " + interimTranscript.trim();
+    if (!autoListenEnabled) return;
+    if (isListening) return;
+
+    const activeRecognition = new SpeechRecognition();
+
+    recognition = activeRecognition;
+
+    activeRecognition.lang = "en-US";
+    activeRecognition.continuous = true;
+    activeRecognition.interimResults = true;
+    activeRecognition.maxAlternatives = 1;
+
+    let finalTranscript = "";
+
+    isListening = true;
+
+    if (voiceButton) {
+        voiceButton.setAttribute(
+            "aria-label",
+            "Stop voice input"
+        );
     }
 
-    if (!finalTranscript.trim()) return;
+    setState("listening", "Listening... speak naturally.");
 
-    // Wait for a natural pause before submitting the question.
-    if (silenceTimer) {
-      clearTimeout(silenceTimer);
-    }
+    activeRecognition.onresult = event => {
+        let interimTranscript = "";
 
-    silenceTimer = window.setTimeout(() => {
-      const question = finalTranscript.trim();
+        for (
+            let i = event.resultIndex;
+            i < event.results.length;
+            i++
+        ) {
+            const result = event.results[i];
+            const transcript = result[0].transcript.trim();
 
-      finalTranscript = "";
-      silenceTimer = null;
+            if (result.isFinal && transcript) {
+                finalTranscript +=
+                    (finalTranscript ? " " : "") + transcript;
+            } else if (transcript) {
+                interimTranscript += transcript + " ";
+            }
+        }
 
-      if (!question) return;
+        const heardNow = (interimTranscript + " " + finalTranscript).trim();
+        const busy = speechActive || requestInProgress;
 
-      console.log("Recognised speech:", question);
+        if (busy && heardNow) {
+            // Ignore Protogen's own voice; interrupt on real speech.
+            if (normWords(heardNow).length >= 2 && !isEcho(heardNow)) {
+                interruptNow();
+            } else {
+                finalTranscript = "";
+                return;
+            }
+        }
 
-      if (recognition === activeRecognition) {
+        if (interimTranscript) {
+            statusText.textContent =
+                "Hearing: " + interimTranscript.trim();
+        }
+
+        if (!finalTranscript.trim()) return;
+
+        if (silenceTimer) {
+            clearTimeout(silenceTimer);
+        }
+
+        silenceTimer = window.setTimeout(() => {
+            const question = finalTranscript.trim();
+
+            finalTranscript = "";
+            silenceTimer = null;
+
+            if (!question) return;
+
+            console.log("Recognised speech:", question);
+
+            if ((speechActive || requestInProgress) && isEcho(question)) return;
+
+            answerQuestion(question);
+
+        }, 1100);
+    };
+
+    activeRecognition.onerror = event => {
+        console.error("Microphone error:", event.error);
+
         isListening = false;
 
-        try {
-          activeRecognition.stop();
-        } catch (error) {
-          console.warn("Could not stop recognition:", error);
+        if (
+            event.error === "not-allowed" ||
+            event.error === "service-not-allowed"
+        ) {
+            autoListenEnabled = false;
+
+            setState(
+                "",
+                "Microphone permission blocked. Allow microphone access in Chrome."
+            );
+
+            return;
         }
-      }
 
-      answerQuestion(question);
+        if (event.error === "audio-capture") {
+            autoListenEnabled = false;
 
-    }, 1100);
-  };
+            setState(
+                "",
+                "No microphone detected. Check your microphone."
+            );
 
-  activeRecognition.onerror = event => {
-    console.error("Microphone error:", event.error);
+            return;
+        }
 
-    isListening = false;
+        if (event.error === "no-speech") {
+            setState("", "Still here. I'm listening...");
+            scheduleListeningRestart();
+            return;
+        }
 
-    if (
-      event.error === "not-allowed" ||
-      event.error === "service-not-allowed"
-    ) {
-      autoListenEnabled = false;
-
-      setState(
-        "",
-        "Microphone permission blocked. Allow microphone access in Chrome."
-      );
-
-      return;
-    }
-
-    if (event.error === "audio-capture") {
-      autoListenEnabled = false;
-
-      setState(
-        "",
-        "No microphone detected. Check your microphone."
-      );
-
-      return;
-    }
-
-    if (event.error === "no-speech") {
-      setState("", "Still here. I'm listening...");
-      scheduleListeningRestart();
-      return;
-    }
-
-    if (autoListenEnabled) {
-      setState("", "Reconnecting microphone...");
-      scheduleListeningRestart();
-    }
-  };
-
-  activeRecognition.onend = () => {
+        if (autoListenEnabled) {
+            setState("", "Reconnecting microphone...");
+            scheduleListeningRestart();
+        }
+    };
+activeRecognition.onend = () => {
     if (recognition === activeRecognition) {
-      isListening = false;
+        isListening = false;
     }
 
     if (!autoListenEnabled) return;
 
-    if (requestInProgress || speechActive) {
-      return;
+    // Restart recognition even during AI generation and speech.
+    scheduleListeningRestart();
+};
+    try {
+        activeRecognition.start();
+
+    } catch (error) {
+        console.error("Could not start recognition:", error);
+
+        isListening = false;
+
+        setState(
+            "",
+            "Couldn't start the microphone. Try again."
+        );
+
     }
-
-    scheduleListeningRestart();
-  };
-
-  try {
-    activeRecognition.start();
-
-  } catch (error) {
-    console.error("Could not start recognition:", error);
-
-    isListening = false;
-
-    setState(
-      "",
-      "Couldn't start the microphone. Try again."
-    );
-
-    scheduleListeningRestart();
-  }
 }
 
 /* =========================================================
@@ -1256,91 +1795,91 @@ function beginRecognition() {
 ========================================================= */
 
 function startListening() {
-  if (!SpeechRecognition) {
-    setState(
-      "",
-      "Voice recognition is unavailable. Use Chrome or Edge."
-    );
+    if (!SpeechRecognition) {
+        setState(
+            "",
+            "Voice recognition is unavailable. Use Chrome or Edge."
+        );
+        return;
+    }
 
-    return;
-  }
+    if (autoListenEnabled) {
+        autoListenEnabled = false;
 
-  if (autoListenEnabled) {
-    autoListenEnabled = false;
+        stopRecognition();
 
-    stopRecognition();
+        setState("", "Voice listening paused.");
+        return;
+    }
 
-    setState("", "Voice listening paused.");
+   autoListenEnabled = true;
 
-    return;
-  }
+beginRecognition();
 
-  autoListenEnabled = true;
-
-  stopSpeaking();
-
-  if (requestInProgress) {
-    setState("thinking", "I'll listen when I'm ready.");
-    return;
-  }
-
-  beginRecognition();
 }
 
 /* =========================================================
    ORB CLICK ACTIVATES MICROPHONE
 ========================================================= */
 
-voiceButton.addEventListener("click", startListening);
+if (voiceButton) {
+    voiceButton.addEventListener("click", startListening);
+}
 
 /* =========================================================
    START PROTOGEN
 ========================================================= */
 
 window.addEventListener("load", async () => {
-  if (greeting) {
-    greeting.textContent = "Hello there";
-  }
-
-  if (!SpeechRecognition) {
-    statusText.textContent =
-      "Voice recognition is unavailable. Use Chrome or Edge.";
-  }
-
-  if (!speechSupported) {
-    console.warn("Browser speech synthesis is unavailable.");
-  }
-
-  // Do not focus the hidden typing box on page load.
-  hideComposer();
-
-  try {
-    const response = await fetch("/api/status", {
-      cache: "no-store"
-    });
-
-    const data = await readServerResponse(response);
-
-    if (data.online) {
-      console.log("PROTOGEN server connected.");
-      console.log("Primary provider:", data.provider);
-      console.log("Primary model:", data.model);
-      console.log("Local fallback:", data.localModel);
-
-      setState("", "Ready to help");
-
-    } else {
-      setState("", "AI connection unavailable.");
+    if (greeting) {
+        greeting.textContent = "Hello 👋";
     }
 
-  } catch (error) {
-    console.error("Server connection error:", error);
+    if (!SpeechRecognition && statusText) {
+        statusText.textContent =
+            "Voice recognition is unavailable. Use Chrome or Edge.";
+    }
 
-    setState(
-      "",
-      "Cannot connect to PROTOGEN's server."
-    );
-  }
+    if (!speechSupported) {
+        console.warn("Browser speech synthesis is unavailable.");
+    }
+
+    hideComposer();
+
+    try {
+        const response = await fetch("/api/status", {
+            cache: "no-store"
+        });
+
+        const data = await readServerResponse(response);
+
+        if (data.online) {
+            console.log("PROTOGEN server connected.");
+            console.log("Primary provider:", data.provider);
+            console.log("Primary model:", data.model);
+            console.log("Local fallback:", data.localModel);
+
+            setState("", "Ready to help");
+
+        } else {
+            setState("", "AI connection unavailable.");
+        }
+
+    } catch (error) {
+        console.error("Server connection error:", error);
+
+        setState(
+            "",
+            "Cannot connect to PROTOGEN's server."
+        );
+    }
 });
+
+window.protogenResetChat = () => {
+  stopEverything();
+  chatHistory = [];
+  conversation.replaceChildren();
+  setState("", "Ready to help");
+};
 
 console.log("PROTOGEN AI interface initialized.");

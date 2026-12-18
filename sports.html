@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="color-scheme" content="dark">
+
+    <title>ProSports</title>
+
+    <link rel="stylesheet" href="sports.css">
+</head>
+<body>
+
+    <a class="skip-link" href="#scoreboard">Skip to scores</a>
+
+    <div class="sports-app">
+
+        <!-- TOP HEADER -->
+        <header class="top-header">
+
+            <div class="header-content">
+
+                <a href="index.html" class="brand" aria-label="Protogen Sports home">
+                    <div class="brand-icon">P</div>
+
+                    <div class="brand-text">
+                        <span class="brand-name">Sports</span>
+                        <span class="brand-subtitle">PROTOGEN</span>
+                    </div>
+                </a>
+
+                <div class="header-actions">
+                    <button class="header-button" id="searchButton" aria-label="Search" aria-controls="searchPanel">
+                        ⌕
+                    </button>
+
+                    <button class="header-button" id="favoriteButton" aria-label="Favorites">
+                        ♡
+                    </button>
+                </div>
+
+            </div>
+
+            <div class="header-intro">
+                <div>
+                    <p class="eyebrow">The world of sports</p>
+                    <h1>Sports.</h1>
+                    <p class="header-description">
+                        Every game. Every moment. One destination.
+                    </p>
+                </div>
+
+                <div class="live-indicator">
+                    <span class="live-dot"></span>
+                    Live sports
+                </div>
+            </div>
+
+        </header>
+
+
+        <!-- SPORT SELECTOR -->
+        <section class="sports-selector" aria-label="Choose a sport">
+
+            <div class="section-heading">
+                <h2>Explore sports</h2>
+                <span>All sports</span>
+            </div>
+
+            <div class="sport-list" id="sportList">
+
+                <button class="sport-option active" data-sport="all">
+                    <span>◉</span>
+                    All
+                </button>
+
+                <button class="sport-option" data-sport="football">
+                    <span>⚽</span>
+                    Football
+                </button>
+
+                <button class="sport-option" data-sport="basketball">
+                    <span>🏀</span>
+                    Basketball
+                </button>
+
+                <button class="sport-option" data-sport="tennis">
+                    <span>🎾</span>
+                    Tennis
+                </button>
+
+                <button class="sport-option" data-sport="cricket">
+                    <span>🏏</span>
+                    Cricket
+                </button>
+
+                <button class="sport-option" data-sport="formula1">
+                    <span>🏎️</span>
+                    Formula 1
+                </button>
+
+                <button class="sport-option" data-sport="rugby">
+                    <span>🏉</span>
+                    Rugby
+                </button>
+
+                <button class="sport-option" data-sport="baseball">
+                    <span>⚾</span>
+                    Baseball
+                </button>
+
+                <button class="sport-option" data-sport="american-football">
+                    <span>🏈</span>
+                    American Football
+                </button>
+
+                <button class="sport-option" data-sport="hockey">
+                    <span>🏒</span>
+                    Ice Hockey
+                </button>
+
+                <button class="sport-option" data-sport="volleyball">
+                    <span>🏐</span>
+                    Volleyball
+                </button>
+
+                <button class="sport-option" data-sport="golf">
+                    <span>⛳</span>
+                    Golf
+                </button>
+
+                <button class="sport-option" data-sport="mma">
+                    <span>🥊</span>
+                    MMA & Boxing
+                </button>
+
+                <button class="sport-option" data-sport="motorsport">
+                    <span>🏁</span>
+                    Motorsport
+                </button>
+
+                <button class="sport-option" data-sport="esports">
+                    <span>🎮</span>
+                    Esports
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- MAIN NAVIGATION -->
+        <nav class="main-navigation" aria-label="Sports navigation">
+
+            <button class="nav-option active" data-view="home">
+                Home
+            </button>
+
+            <button class="nav-option" data-view="live">
+                <span class="nav-live-dot"></span>
+                Live
+            </button>
+
+            <button class="nav-option" data-view="fixtures">
+                Fixtures
+            </button>
+
+            <button class="nav-option" data-view="results">
+                Results
+            </button>
+
+            <button class="nav-option" data-view="standings">
+                Standings
+            </button>
+
+        </nav>
+
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content" data-nav="home">
+
+            <div class="content-heading">
+
+                <div class="day-tabs" id="dayTabs" role="tablist" aria-label="Choose a day">
+                    <button type="button" role="tab" class="day-tab" data-daytab="-1" aria-selected="false">Yesterday</button>
+                    <button type="button" role="tab" class="day-tab active" data-daytab="0" aria-selected="true">Today</button>
+                    <button type="button" role="tab" class="day-tab" data-daytab="1" aria-selected="false">Upcoming</button>
+                </div>
+
+                <div class="content-title">
+                    <p class="eyebrow" id="contentEyebrow">Your sports centre</p>
+                    <h2 id="contentTitle">Today's Games</h2>
+                </div>
+
+                <div class="content-tools">
+
+                    <button class="filter-chip" id="followFilter" type="button" aria-pressed="false">
+                        <span aria-hidden="true">★</span> Following
+                    </button>
+
+                    <div class="date-wrap">
+                        <button class="date-button" id="dateButton" aria-haspopup="true" aria-expanded="false" aria-controls="dateMenu">
+                            Today <span>⌄</span>
+                        </button>
+
+                        <div class="date-menu" id="dateMenu" role="menu" hidden>
+                            <button type="button" role="menuitemradio" data-day="-1" aria-checked="false">Yesterday</button>
+                            <button type="button" role="menuitemradio" data-day="0" aria-checked="true">Today</button>
+                            <button type="button" role="menuitemradio" data-day="1" aria-checked="false">Tomorrow</button>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- SEARCH -->
+            <div class="search-panel" id="searchPanel" hidden>
+                <input
+                    type="search"
+                    id="sportsSearch"
+                    placeholder="Search teams, leagues and competitions..."
+                    autocomplete="off"
+                >
+            </div>
+
+
+            <!-- LIVE SUMMARY -->
+            <section class="live-summary" id="liveSummary" aria-live="polite">
+
+                <div class="summary-left">
+                    <span class="live-dot"></span>
+                    <span>Live now</span>
+                </div>
+
+                <div class="summary-right">
+                    <strong id="liveCount">0</strong>
+                    <span>Matches</span>
+                </div>
+
+            </section>
+
+
+            <!-- SCOREBOARD -->
+            <section class="scoreboard" id="scoreboard" aria-label="Scores">
+
+                <div class="loading-state">
+                    <div class="loading-spinner"></div>
+                    <p>Preparing your sports centre...</p>
+                </div>
+
+            </section>
+
+
+            <!-- EMPTY STATE -->
+            <section class="empty-state" id="emptyState" hidden>
+
+                <div class="empty-icon">🏆</div>
+
+                <h3>No games to display</h3>
+
+                <p id="emptyText">
+                    There are currently no matches in this category.
+                    Try another sport or competition.
+                </p>
+
+                <button class="empty-reset" id="resetFilters" type="button">Clear filters</button>
+
+            </section>
+
+
+            <!-- DATA STATUS -->
+            <div class="data-status">
+                <span class="status-indicator"></span>
+                <span id="dataStatusText">
+                    Sports dashboard interface
+                </span>
+            </div>
+
+        </main>
+
+
+        <!-- FOOTER -->
+        <footer class="sports-footer">
+
+            <div class="footer-brand">
+                <span class="footer-logo">P</span>
+                <span>PROTOGEN SPORTS</span>
+            </div>
+
+            <p>
+                Built for the love of sport.
+            </p>
+
+            <a href="index.html">Back to Protogen AI ↗</a>
+
+            <div class="footer-bottom">
+                © 2026 PROTOGEN SPORTS
+            </div>
+
+        </footer>
+
+    </div>
+
+    <script src="sports.js"></script>
+
+</body>
+</html>

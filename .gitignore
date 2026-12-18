@@ -18,3 +18,16 @@ npm-debug.log*
 # Build output
 dist/
 coverage/
+
+# Python environments and cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Local backup files
+*.backup
+
+
+# Backup copies
+*.backup.*
