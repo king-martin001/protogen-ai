@@ -9,7 +9,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>try{var c=localStorage.getItem("pg_theme")||"dark";var r=c==="auto"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):c;document.documentElement.dataset.theme=r==="light"?"light":"dark";}catch(e){}</script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="enhance.css">
 </head>
 <body>
   <main class="assistant" id="assistant" data-screen="listening">
@@ -173,6 +176,16 @@
           <button class="plus" id="newChat" type="button" aria-label="New conversation" title="New conversation">
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
           </button>
+          <button class="plus attach" id="attachButton" type="button" aria-label="Attach a picture" title="Attach a picture">
+            <svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.4-8.4"></path></svg>
+          </button>
+          <input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          <button class="plus attach" id="docButton" type="button" aria-label="Attach a document" title="Attach a document (PDF, Word, Excel, PowerPoint, text)">
+            <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path></svg>
+          </button>
+          <input type="file" id="docInput" accept=".pdf,.docx,.xlsx,.pptx,.txt" hidden>
+          <span class="attach-chip" id="attachPreview" hidden></span>
+          <span class="doc-chip" id="docPreview" hidden></span>
           <input id="question" type="text" autocomplete="off" placeholder="Any Questions...?" aria-label="Ask Protogen">
           <button class="mic" id="composerMic" type="button" aria-label="Switch to voice" title="Talk to Protogen">
             <svg viewBox="0 0 24 24">
@@ -193,37 +206,98 @@
           <button class="pill solid" type="submit">Search</button>
         </form>
         <p class="note" id="searchNote"></p>
+        <div class="results" id="searchResults" aria-live="polite"></div>
       </section>
 
       <section class="view page" id="view-apps" hidden aria-labelledby="appsTitle">
         <h2 id="appsTitle">Apps</h2>
-        <a class="panel app-card" href="sports.html">
+        <p class="lead">Everything Protogen can do right now.</p>
+        <div class="panel app-card">
+          <span class="app-title">Voice assistant</span>
+          <span class="note">Talk to Protogen hands-free.</span>
+          <button class="pill solid" type="button" data-app="voice">Open</button>
+        </div>
+        <div class="panel app-card">
+          <span class="app-title">Text chat</span>
+          <span class="note">Type your questions and get formatted answers.</span>
+          <button class="pill solid" type="button" data-app="chat">Open</button>
+        </div>
+        <div class="panel app-card">
+          <span class="app-title">Ask about a picture</span>
+          <span class="note">Attach a photo or screenshot and ask about it.</span>
+          <button class="pill solid" type="button" data-app="picture">Open</button>
+        </div>
+        <div class="panel app-card">
+          <span class="app-title">Ask about a document</span>
+          <span class="note">PDF, Word, Excel, PowerPoint or text files.</span>
+          <button class="pill solid" type="button" data-app="document">Open</button>
+        </div>
+        <div class="panel app-card">
+          <span class="app-title">Web search</span>
+          <span class="note">Live results with source links.</span>
+          <button class="pill solid" type="button" data-app="search">Open</button>
+        </div>
+        <div class="panel app-card">
+          <span class="app-title">Chat history</span>
+          <span class="note">Reopen your earlier conversations.</span>
+          <button class="pill solid" type="button" data-app="history">Open</button>
+        </div>
+        <div class="panel app-card">
           <span class="app-title">Sports</span>
           <span class="note">Live scores, fixtures, results and standings.</span>
-        </a>
+          <button class="pill solid" type="button" data-app="sports">Open</button>
+        </div>
         <div class="panel app-card">
           <span class="app-title">Savage Mode</span>
           <span class="note">A random roast from the offline collection.</span>
           <button class="pill solid" id="roastButton" type="button">Roast me</button>
           <p class="roast-out" id="roastOut" role="status"></p>
         </div>
-        <div class="panel app-card soon">
-          <span class="app-title">More apps</span>
-          <span class="note">Not available yet.</span>
-        </div>
       </section>
 
       <section class="view page" id="view-account" hidden aria-labelledby="accountTitle">
         <h2 id="accountTitle">Account</h2>
-        <div class="panel">
-          <canvas class="mini big" data-n="220" aria-hidden="true"></canvas>
-          <h3>Guest</h3>
-          <p class="note">Sign-in and registration aren't enabled on this server yet. Your conversation is kept only in this browser tab.</p>
+        <div class="panel profile-panel">
+          <span class="avatar" id="profileAvatar" aria-hidden="true">G</span>
+          <h3 id="profileTitle">Guest</h3>
+          <p class="note">Sign-in and registration aren't enabled on this server yet. Your name is saved only in this browser.</p>
+          <label class="field"><span>Your name</span><input id="profileName" type="text" maxlength="40" autocomplete="name" placeholder="Your name"></label>
+          <button class="pill solid" id="profileSave" type="button">Save</button>
         </div>
         <div class="panel">
           <h3>Conversation</h3>
           <p class="note">Clear the current conversation and Protogen's memory of it.</p>
           <button class="pill solid" id="clearChat" type="button">Clear conversation</button>
+        </div>
+        <div class="panel">
+          <h3>Privacy</h3>
+          <p class="note">Your theme, name and chat history are saved only in this browser. Your questions are sent to the AI services this server uses (Groq, and Tavily for web search).</p>
+          <button class="pill" id="wipeData" type="button">Delete my data in this browser</button>
+        </div>
+      </section>
+
+      <section class="view page" id="view-about" hidden aria-labelledby="aboutTitle">
+        <h2 id="aboutTitle">About Protogen</h2>
+        <div class="panel">
+          <canvas class="mini big" data-n="220" aria-hidden="true"></canvas>
+          <h3>Protogen AI</h3>
+          <p class="note">An intelligent voice companion. Talk to it, type to it, and show it pictures and documents.</p>
+          <p class="note">Created by <strong>Martin Lutherking Owino</strong>.</p>
+        </div>
+        <div class="panel">
+          <h3>What it can do</h3>
+          <ul class="about-list">
+            <li>Voice and text conversations</li>
+            <li>Live web search with source links</li>
+            <li>Questions about pictures</li>
+            <li>Questions about PDF, Word, Excel, PowerPoint and text files</li>
+            <li>Voice and text app control</li>
+            <li>Live sports scores and standings</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Powered by</h3>
+          <p class="note">Groq and Ollama for AI, Tavily for web search, ESPN for sports data.</p>
         </div>
       </section>
 
@@ -231,6 +305,14 @@
         <h2 id="settingsTitle">Settings</h2>
         <div class="panel">
           <h3>Appearance</h3>
+          <div class="switch-row theme-row">
+            <span>Theme</span>
+            <div class="seg" role="group" aria-label="Theme">
+              <button type="button" class="seg-btn" data-theme-choice="dark" aria-pressed="true">Dark</button>
+              <button type="button" class="seg-btn" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="seg-btn" data-theme-choice="auto" aria-pressed="false">Auto</button>
+            </div>
+          </div>
           <label class="switch-row">
             <span>Animated background and visualizer</span>
             <input type="checkbox" id="motionToggle" checked>
@@ -253,7 +335,7 @@
         </div>
         <div class="panel">
           <h3>About</h3>
-          <p class="note">Protogen AI — an intelligent voice companion.</p>
+          <p class="note">Protogen AI — an intelligent voice companion. Created by Martin Lutherking Owino.</p>
         </div>
       </section>
     </section>
@@ -262,7 +344,7 @@
       <button class="dialog-close" id="dialogClose" aria-label="Close">×</button>
       <canvas class="mini big" data-n="220" aria-hidden="true"></canvas>
       <h2 id="dialogTitle">About Protogen</h2>
-      <p id="dialogText">Protogen AI — an intelligent voice companion.</p>
+      <p id="dialogText">Protogen AI — an intelligent voice companion. Created by Martin Lutherking Owino.</p>
     </dialog>
 
     <div class="home-bar" aria-hidden="true"></div>
@@ -270,8 +352,15 @@
   </main>
 
   <script src="./roast-engine.js"></script>
+  <script src="./commands.js"></script>
+  <script src="./render.js"></script>
   <script src="./script.js"></script>
   <script src="./app.js"></script>
+  <script src="./mic.js"></script>
+  <script src="./vision-ui.js"></script>
+  <script src="./doc-ui.js"></script>
+  <script src="./history.js"></script>
+  <script src="./pages.js"></script>
   <script>
     /* Bottom controls reuse the existing orb and chat controls. */
     document.getElementById("micButton").addEventListener("click", function () { document.getElementById("voiceButton").click(); });

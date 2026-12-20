@@ -141,11 +141,18 @@ function createAnswerDisplay(provider = "") {
 
   styleAnswerBubble(bubble);
 
-  bubble.addEventListener("click", () => {
+  bubble.addEventListener("click", event => {
+    // Do not replay when the person clicks a button, link, code or table,
+    // or is selecting text to copy it.
+    if (event.target.closest("a, button, pre, table")) return;
+    if (window.getSelection && String(window.getSelection()).trim()) return;
+
     const completeAnswer = bubble.dataset.completeAnswer;
 
     if (completeAnswer) {
-      speak(completeAnswer, bubble);
+      Promise.resolve(speak(completeAnswer, bubble)).then(() => {
+        if (window.finishAnswer) window.finishAnswer(bubble);
+      });
     }
   });
 
@@ -1367,7 +1374,14 @@ function getSportsDashboardUrl(message) {
 }
 async function answerQuestion(question, fromTyping = false) {
 
-      const sportsUrl = getSportsDashboardUrl(question);
+      // App-control commands ("open settings", "light mode", "new chat"...) are
+    // handled first and are never sent to the AI.
+    if (window.ProtogenCommands && window.ProtogenCommands.handle(question)) {
+        if (fromTyping && questionInput) questionInput.value = "";
+        return;
+    }
+
+    const sportsUrl = getSportsDashboardUrl(question);
 
     if (sportsUrl) {
         window.location.assign(sportsUrl);
@@ -1444,6 +1458,7 @@ async function answerQuestion(question, fromTyping = false) {
         // Save the complete answer for replay.
         bubble.dataset.completeAnswer = prepareSpeech(result.answer);
         bubble.dataset.provider = result.provider || "AI";
+        bubble.dataset.rawAnswer = result.answer;
         renderSources(bubble, result.sources);
 
         console.log("PROTOGEN complete answer:", result.answer);
@@ -1460,6 +1475,9 @@ async function answerQuestion(question, fromTyping = false) {
 
         // Wait until Protogen finishes speaking.
         await speechTask;
+
+        // Swap the plain text for the nicely formatted version.
+        if (window.finishAnswer) window.finishAnswer(bubble);
 
     } catch (error) {
         queue.fail(error);

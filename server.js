@@ -1,4 +1,4 @@
-require("dotenv").config();
+﻿require("dotenv").config();
 
 const express = require("express");
 const fs = require("fs");
@@ -34,8 +34,19 @@ const VOICE_NAME = process.env.GROQ_VOICE || "troy";
 const espn = require("./espn-provider");
 
 app.disable("x-powered-by");
-app.use(express.json({ limit: "1mb" }));
 
+// ---- Picture understanding (Groq vision) ----
+const { createVisionHandler } = require("./vision");
+const GROQ_VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
+const vision = createVisionHandler({ groqKey: GROQ_API_KEY, model: GROQ_VISION_MODEL });
+// Own bigger size limit. This MUST stay above the global 1 MB limit line below.
+app.post("/api/vision", express.json({ limit: "6mb" }), vision.handler);
+const { createDocumentHandler } = require("./documents");
+const documents = createDocumentHandler({ groqKey: GROQ_API_KEY, model: GROQ_MODEL });
+// Documents arrive as base64 text, so this route gets its own bigger limit (above the global 1 MB line).
+app.post("/api/document", express.json({ limit: "12mb" }), documents.handler);
+
+app.use(express.json({ limit: "1mb" }));
 // =======================================
 // PROTOGEN HOMEPAGE
 // =======================================
@@ -55,7 +66,30 @@ app.get("/", (req, res) => {
   return res.sendFile(HOMEPAGE);
 });
 
-app.use(express.static(__dirname));
+const PRIVATE_FILES = new Set([
+  "/server.js", "/ai-core.js", "/research-engine.js", "/espn-provider.js",
+  "/vision.js", "/documents.js", "/package.json", "/package-lock.json"
+]);
+
+app.use((req, res, next) => {
+  let p;
+  try {
+    p = decodeURIComponent(req.path).toLowerCase().replace(/\\/g, "/");
+  } catch {
+    return res.status(400).end();
+  }
+  if (
+    p.includes("/.") ||
+    p.startsWith("/node_modules") ||
+    p.endsWith(".test.js") ||
+    PRIVATE_FILES.has(p)
+  ) {
+    return res.status(404).send("Not found");
+  }
+  next();
+});
+
+app.use(express.static(__dirname, { dotfiles: "deny" }));
 
 // =======================================
 // PROTOGEN PERSONALITY AND INTELLIGENCE
@@ -94,7 +128,7 @@ Your personality should be:
 - Respectful and emotionally aware.
 - Natural, expressive and conversational.
 
-NATURAL LANGUAGE — VERY IMPORTANT
+NATURAL LANGUAGE â€” VERY IMPORTANT
 
 Write the way people naturally speak.
 
@@ -117,7 +151,7 @@ Get straight to the point.
 Do not make a simple answer unnecessarily long.
 Do not make a complicated answer so short that it becomes confusing.
 
-HUMAN-STYLE FORMATTING — STRICT RULES
+HUMAN-STYLE FORMATTING â€” STRICT RULES
 
 Your written answer must look like a natural conversation,
 not a mathematical paper, programming terminal or academic document.
@@ -218,6 +252,16 @@ When search results are provided:
 
 If search results are not provided, do not claim to have searched the internet.
 
+CHARTS AND IMAGES
+
+Only draw a chart when the user asks for one, or when you have real numbers that are clearly easier to see as a chart. Never invent numbers.
+To draw one, write a code block whose language is chart, containing JSON only:
+\`\`\`chart
+{"type":"bar","title":"Title","unit":"","labels":["A","B"],"values":[1,2]}
+\`\`\`
+The type can be bar, line or pie. For several bars or lines use "series":[{"name":"X","values":[1,2]}] instead of "values". Use 12 labels or fewer. Put your explanation in normal sentences outside the block.
+Show a picture only when the user asks and you have a real https image link from the search results. Write it as ![short description](https://link). Never invent image links.
+
 ANSWER LENGTH
 
 Use the amount of detail the question deserves.
@@ -269,6 +313,8 @@ naturally, intelligently and clearly.
 // =======================================
 
 const { createAI } = require("./ai-core");
+const { createResearchEngine } = require('./research-engine');
+
 
 const ai = createAI({
   groqKey: GROQ_API_KEY,
@@ -296,7 +342,10 @@ app.get("/api/status", (req, res) => {
     voiceModel: VOICE_MODEL,
     voice: VOICE_NAME,
     internetSearchAvailable: Boolean(tavilyClient),
-    internetProvider: tavilyClient ? "Tavily" : null
+    internetProvider: tavilyClient ? "Tavily" : null,
+        internetProvider: tavilyClient ? "Tavily" : null,
+    visionAvailable: Boolean(GROQ_API_KEY),
+    visionModel: GROQ_VISION_MODEL
   });
 });
 
@@ -306,6 +355,12 @@ app.get("/api/status", (req, res) => {
 
 app.post("/api/chat", ai.chatHandler);
 app.post("/api/chat/stream", ai.streamHandler);
+const research = createResearchEngine({ ai });
+app.post("/api/research", research.researchHandler);
+console.log("[Research Diagnostic] Handler:", typeof research.researchHandler);
+console.log("[Research Diagnostic] Registered:", app.router.stack.some(
+  layer => layer.route && layer.route.path === "/api/research"
+));
 
 
 // =======================================
@@ -386,6 +441,23 @@ app.post("/api/speech", async (req, res) => {
 // =======================================
 // HEALTH CHECK
 // =======================================
+
+// Web search page: real Tavily results (needs TAVILY_API_KEY).
+app.get("/api/search", async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 300) : "";
+  if (!q) return res.status(400).json({ error: "Type something to search for." });
+  if (!tavilyClient) return res.status(503).json({ error: "Web search needs your Tavily key (TAVILY_API_KEY in .env)." });
+  try {
+    const data = await tavilyClient.search(q, { maxResults: 8 });
+    const results = (data.results || [])
+      .filter(r => /^https?:\/\//i.test(r.url || ""))
+      .map(r => ({ title: String(r.title || "").slice(0, 200), url: r.url, snippet: String(r.content || "").slice(0, 300) }));
+    return res.json({ results });
+  } catch (err) {
+    console.error("Search error:", err.message);
+    return res.status(502).json({ error: "The search service didn't answer. Try again." });
+  }
+});
 
 app.get("/api/health", (req, res) => {
   res.json({
