@@ -1,0 +1,5 @@
+const test=require("node:test"),assert=require("node:assert");const {parseCommand:p}=require("./commands.js");
+test("navigation",()=>{assert.equal(p("Bro, open settings").arg,"settings");assert.equal(p("go to the search page").arg,"search");assert.equal(p("open pro sports").confirm.length>0,true);});
+test("theme",()=>{assert.equal(p("change to light mode").arg,"light");assert.equal(p("dark mode").arg,"dark");assert.equal(p("switch to automatic theme").arg,"auto");});
+test("actions",()=>{assert.equal(p("stop speaking").action,"stop");assert.equal(p("new chat").action,"newChat");assert.ok(p("clear the chat").confirm);});
+test("questions are NOT commands",()=>{assert.equal(p("how do I open settings in Windows?"),null);assert.equal(p("what is the weather today in Nairobi"),null);assert.equal(p("open the pod bay doors"),null);});

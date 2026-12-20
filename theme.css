@@ -1,0 +1,246 @@
+/* PROTOGEN AI - theme.css
+   Design system layer. Loads AFTER style.css and only changes colours,
+   glass and the orb, so the layout and every element ID stay the same.
+   Palette from the reference: amber / orange, deep navy, blue, cyan. */
+
+:root {
+  --amber: #ffb347;
+  --orange: #ff7a1a;
+  --cyan: #4fd8ff;
+  --blue: #2f6bff;
+  --navy: #050c3a;
+  /* style.css uses --violet-btn for every main button. Now it is amber -> orange. */
+  --violet-btn: radial-gradient(circle at 34% 24%, #ffe6b0 0%, #ffab3d 52%, #ff6a1a 100%);
+  --accent-glow: rgba(255, 140, 40, .55);
+}
+
+/* ---------- Buttons: amber instead of violet ---------- */
+.pill.solid {
+  box-shadow: 0 8px 22px rgba(255, 122, 26, .45), inset 0 1px 0 rgba(255, 255, 255, .6);
+  color: #2a1200;
+}
+.send {
+  box-shadow: 0 0 18px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+.switch-row input:checked { background: var(--violet-btn); }
+:focus-visible { outline-color: var(--amber); }
+.pill svg { background: linear-gradient(135deg, var(--cyan), var(--blue)); }
+
+/* ---------- Orb: no purple, only amber / cyan / blue ---------- */
+.orb-core::before {
+  background: conic-gradient(from 0deg,
+    transparent 0 8%, rgba(40, 170, 255, .75) 20%, transparent 34%,
+    rgba(255, 176, 80, .7) 52%, transparent 66%,
+    rgba(255, 120, 40, .6) 86%, transparent 100%);
+}
+.orb-glow {
+  background:
+    radial-gradient(circle at 108% 40%, rgba(255, 170, 70, 1) 0%, rgba(255, 122, 30, .5) 18%, transparent 44%),
+    radial-gradient(circle at -6% 88%, rgba(44, 150, 255, 1) 0%, rgba(30, 110, 255, .65) 22%, transparent 48%),
+    radial-gradient(circle at 58% 110%, rgba(70, 205, 255, .7) 0%, transparent 32%);
+}
+.orb-rim {
+  background: conic-gradient(from 205deg,
+    #c4f0ff 0deg, #ffffff 24deg, #7cc4ff 66deg, #2f78ff 120deg, #4fb4ff 175deg,
+    #7fe3ff 215deg, #ffc080 258deg, #ff9a3a 292deg, #fff0d0 326deg, #d2f0ff 360deg);
+}
+
+/* ---------- Chat bubbles: softer, rounder glass ---------- */
+.message { border-radius: 20px; }
+.message.user {
+  border-radius: 20px 20px 6px 20px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .1));
+}
+.message.bot {
+  border-radius: 20px 20px 20px 6px;
+  background: linear-gradient(160deg, rgba(2, 6, 28, .5), rgba(2, 6, 28, .3));
+}
+
+/* ---------- Segmented control (Theme setting) ---------- */
+.theme-row { flex-wrap: wrap; }
+.seg {
+  display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px;
+  background: rgba(255, 255, 255, .12); border: 1px solid var(--edge);
+}
+.seg-btn {
+  min-height: 36px; padding: 0 16px; border-radius: 999px;
+  font-size: 14px; font-weight: 500; color: var(--ink);
+  transition: background .2s, color .2s;
+}
+.seg-btn:hover { background: rgba(255, 255, 255, .16); }
+.seg-btn[aria-pressed="true"] {
+  background: var(--violet-btn); color: #2a1200;
+  box-shadow: 0 4px 14px rgba(255, 122, 26, .4);
+}
+
+.utility-dialog { color: var(--ink); }
+
+/* =====================================================
+   LIGHT THEME  (html[data-theme="light"])
+   ===================================================== */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ink: #0d1433;
+  --dim: rgba(13, 20, 51, .72);
+  --edge: rgba(13, 20, 51, .14);
+  --glass: linear-gradient(150deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .46));
+  --glass-hi: rgba(255, 255, 255, .95);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 12px 30px rgba(60, 90, 170, .16);
+}
+[data-theme="light"] body { background: #eaf2ff; }
+
+/* chat + pages */
+[data-theme="light"] .assistant::before {
+  background:
+    radial-gradient(70% 26% at 108% 12%, rgba(255, 170, 90, .9), transparent 76%),
+    radial-gradient(80% 28% at -10% 40%, rgba(110, 170, 255, .85), transparent 76%),
+    radial-gradient(60% 22% at 70% 70%, rgba(150, 200, 255, .7), transparent 76%),
+    radial-gradient(70% 22% at 100% 104%, rgba(255, 150, 70, .8), transparent 74%),
+    linear-gradient(180deg, #e6f0ff 0%, #d6e6ff 45%, #ffe9d6 100%);
+}
+/* voice screen */
+[data-theme="light"] .assistant::after {
+  background:
+    radial-gradient(110% 30% at 120% 46%, rgba(255, 160, 70, .85), transparent 80%),
+    radial-gradient(90% 34% at -20% 40%, rgba(90, 160, 255, .85), transparent 80%),
+    radial-gradient(70% 24% at -6% 102%, rgba(255, 150, 60, .8), transparent 76%),
+    radial-gradient(40% 26% at 50% 70%, rgba(255, 255, 255, .7), transparent 100%),
+    linear-gradient(180deg, #cfe2ff 0%, #e8f0ff 40%, #ffeede 100%);
+}
+/* welcome page */
+[data-theme="light"] .assistant[data-home]::before {
+  background:
+    radial-gradient(36% 34% at 6% 58%, rgba(255, 244, 226, 1), transparent 72%),
+    radial-gradient(60% 26% at 8% 6%, rgba(120, 175, 255, .9), transparent 76%),
+    radial-gradient(100% 26% at 26% 106%, rgba(255, 150, 70, .9), transparent 72%),
+    radial-gradient(60% 24% at 104% 94%, rgba(255, 130, 40, .8), transparent 72%),
+    linear-gradient(180deg, #cfe2ff 0%, #e6eeff 40%, #ffe6d2 76%, #ffc79a 100%);
+}
+
+/* text and icons that style.css hard-codes as white */
+[data-theme="light"] .listen-title,
+[data-theme="light"] .status,
+[data-theme="light"] .chip,
+[data-theme="light"] .message,
+[data-theme="light"] .source-card,
+[data-theme="light"] .composer input { color: var(--ink); }
+[data-theme="light"] .welcome h2 {
+  background: linear-gradient(180deg, #0d1433 0%, #0d1433 40%, rgba(13, 20, 51, .55) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+[data-theme="light"] .side-btn svg,
+[data-theme="light"] .stop svg,
+[data-theme="light"] .plus svg,
+[data-theme="light"] .composer .mic svg { stroke: var(--ink); }
+[data-theme="light"] .composer input::placeholder,
+[data-theme="light"] .search-form input::placeholder { color: var(--dim); }
+[data-theme="light"] .search-form input { color: var(--ink); }
+[data-theme="light"] .message a { color: #0b3fd1; text-decoration-color: rgba(11, 63, 209, .5); }
+[data-theme="light"] .source-card .host,
+[data-theme="light"] .source-card > svg { color: var(--dim); stroke: var(--dim); }
+[data-theme="light"] .message.bot {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .6));
+  border-color: var(--edge);
+}
+[data-theme="light"] .message.user {
+  background: linear-gradient(150deg, rgba(255, 190, 120, .55), rgba(255, 220, 180, .4));
+}
+[data-theme="light"] .plus,
+[data-theme="light"] .composer .mic,
+[data-theme="light"] .seg { background: rgba(13, 20, 51, .06); }
+[data-theme="light"] .chip { background: linear-gradient(150deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .5)); border-color: var(--edge); }
+[data-theme="light"] .seg-btn:hover { background: rgba(13, 20, 51, .08); }
+[data-theme="light"] .utility-dialog::backdrop { background: rgba(40, 60, 120, .3); }
+[data-theme="light"] .mic-main { box-shadow: 0 6px 22px rgba(60, 90, 170, .3); }
+
+/* =====================================================
+   FORMATTED ANSWERS  (render.js adds the .md class)
+   ===================================================== */
+.message.md { white-space: normal; min-width: 0; }
+.md p { white-space: pre-wrap; margin: 0 0 .7em; }
+.md > :last-child, .md li > :last-child { margin-bottom: 0; }
+.md li > p { margin: 0; }
+.md .md-h { margin: .9em 0 .4em; line-height: 1.3; font-weight: 700; }
+.md h3.md-h { font-size: 1.15em; }
+.md h4.md-h { font-size: 1.02em; }
+.md > .md-h:first-child { margin-top: 0; }
+.md ul, .md ol { margin: 0 0 .7em; padding-left: 1.4em; }
+.md li { margin: .25em 0; }
+.md blockquote { margin: 0 0 .7em; padding: 2px 0 2px 14px; border-left: 3px solid var(--amber); color: var(--dim); }
+.md hr { border: 0; height: 1px; background: var(--edge); margin: 1em 0; }
+.md strong { font-weight: 700; }
+.md-inline {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .9em;
+  padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, .16);
+}
+.md-code {
+  margin: .7em 0; border-radius: 14px; overflow: hidden;
+  background: rgba(2, 6, 28, .62); border: 1px solid var(--edge);
+}
+.md-code-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 14px; background: rgba(255, 255, 255, .07); }
+.md-lang { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.md-code pre { margin: 0; padding: 12px 14px; overflow-x: auto; white-space: pre; tab-size: 2; -webkit-overflow-scrolling: touch; }
+.md-code code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13.5px; line-height: 1.6; color: #e9eeff; }
+.tok-k { color: #ffb347; }
+.tok-s { color: #9be59b; }
+.tok-n { color: #ff9a7a; }
+.tok-c { color: #8a93b8; font-style: italic; }
+.md-table-wrap { margin: .7em 0; overflow-x: auto; border-radius: 12px; border: 1px solid var(--edge); -webkit-overflow-scrolling: touch; }
+.md table { border-collapse: collapse; min-width: 100%; font-size: .93em; }
+.md th, .md td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--edge); white-space: nowrap; }
+.md tbody tr:last-child td { border-bottom: 0; }
+.md th { background: rgba(255, 255, 255, .1); font-weight: 600; }
+.md-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.md-btn {
+  min-height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 500;
+  color: inherit; background: rgba(255, 255, 255, .12); border: 1px solid var(--edge);
+  transition: background .2s, transform .2s;
+}
+.md-btn:hover { background: var(--glass-hi); }
+.md-btn:active { transform: scale(.96); }
+
+[data-theme="light"] .md-inline { background: rgba(13, 20, 51, .08); }
+[data-theme="light"] .md-code { background: rgba(255, 255, 255, .72); }
+[data-theme="light"] .md-code-head, [data-theme="light"] .md th { background: rgba(13, 20, 51, .06); }
+[data-theme="light"] .md-code code { color: #16204a; }
+[data-theme="light"] .tok-k { color: #b4530a; }
+[data-theme="light"] .tok-s { color: #1b7a3a; }
+[data-theme="light"] .tok-n { color: #b3361a; }
+[data-theme="light"] .tok-c { color: #6b7394; }
+[data-theme="light"] .md-btn { background: rgba(13, 20, 51, .06); }
+
+/* =====================================================
+   COMMAND FEEDBACK TOAST  (commands.js)
+   ===================================================== */
+.cmd-toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  z-index: 50; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  max-width: min(92vw, 520px); padding: 10px 16px; border-radius: 999px;
+  font-size: 14.5px; font-weight: 500; color: var(--ink);
+  background: var(--glass); border: 1px solid var(--edge); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+  opacity: 0; pointer-events: none; transform: translate(-50%, 12px);
+  transition: opacity .25s, transform .25s;
+}
+.cmd-toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.cmd-toast button {
+  min-height: 34px; padding: 0 16px; border-radius: 999px; font-weight: 600; font-size: 14px;
+  background: rgba(255, 255, 255, .16); border: 1px solid var(--edge);
+}
+.cmd-toast button:first-of-type { background: var(--violet-btn); color: #2a1200; border: 0; }
+
+/* =====================================================
+   PICTURES  (vision-ui.js)
+   ===================================================== */
+.attach-chip {
+  position: relative; flex: none; width: 46px; height: 46px; border-radius: 14px;
+  overflow: hidden; border: 1px solid var(--edge);
+}
+.attach-chip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.attach-chip button {
+  position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 15px; line-height: 1; color: #fff; background: rgba(0, 0, 0, .65);
+}
+.composer.has-image .send { display: grid !important; }
+.composer.has-image .mic { display: none !important; }
+.user-image { display: block; max-width: 100%; max-height: 260px; margin-bottom: 8px; border-radius: 12px; object-fit: contain; }

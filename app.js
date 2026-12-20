@@ -5,7 +5,7 @@
   const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
   const assistant = $("assistant"), dialog = $("utilityDialog"), menu = document.querySelector(".menu-container");
   const root = document.documentElement;
-  const pages = ["search", "apps", "account", "settings"];
+  const pages = ["search", "apps", "account", "settings", "about"];
   // Two main screens: Voice ("listening", the default) and Text ("chat").
   const screenFor = { voice: "listening", chat: "chat" };
   let lastMain = "voice";
@@ -72,7 +72,8 @@
       ["AI", `${d.provider || "—"} · ${d.model || "—"}`],
       ["Fallback", d.localModel ? `${d.fallback} · ${d.localModel}` : "—"],
       ["Internet search", yn(d.internetSearchAvailable)],
-      ["Cloud voice", yn(d.voiceAvailable)]
+      ["Cloud voice", yn(d.voiceAvailable)],
+      ["Picture understanding", d.visionAvailable ? `Available · ${d.visionModel || ""}` : "Unavailable"]
     ] : [["Status", "Can't reach the Protogen server."]]);
   }
 
@@ -98,7 +99,7 @@
   on("menuSettings", go("settings"));
   on("menuSearch", go("search"));
   on("menuApps", go("apps"));
-  on("aboutButton", () => { closeMenu(); openDialog("About Protogen", "Protogen AI — an intelligent voice companion."); });
+  on("aboutButton", go("about"));
   on("menuProsport", () => { closeMenu(); window.location.href = "./sports.html"; });
   on("dialogClose", () => dialog.close());
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
@@ -113,6 +114,7 @@
     e.preventDefault();
     const q = $("searchInput").value.trim();
     if (!q || typeof answerQuestion !== "function") return;
+    if (window.ProtogenSearch) { window.ProtogenSearch.run(q); return; }
     $("searchInput").value = "";
     setView("chat");
     answerQuestion(q);
@@ -147,6 +149,27 @@
     root.dataset.motion = toggle.checked ? "on" : "off";
     try { localStorage.setItem("pg_motion", toggle.checked ? "on" : "off"); } catch {}
   });
+
+  /* ---------- Theme: dark / light / auto ---------- */
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const themeButtons = [...document.querySelectorAll("[data-theme-choice]")];
+  const lightQuery = matchMedia("(prefers-color-scheme: light)");
+  const getThemeChoice = () => {
+    try { const t = localStorage.getItem("pg_theme"); return ["dark", "light", "auto"].includes(t) ? t : "dark"; }
+    catch { return "dark"; }
+  };
+  function applyTheme(choice) {
+    const resolved = choice === "auto" ? (lightQuery.matches ? "light" : "dark") : choice;
+    root.dataset.theme = resolved;
+    if (themeMeta) themeMeta.content = resolved === "light" ? "#eaf2ff" : "#050c3a";
+    themeButtons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.themeChoice === choice)));
+  }
+  themeButtons.forEach(b => b.addEventListener("click", () => {
+    try { localStorage.setItem("pg_theme", b.dataset.themeChoice); } catch {}
+    applyTheme(b.dataset.themeChoice);
+  }));
+  lightQuery.addEventListener("change", () => { if (getThemeChoice() === "auto") applyTheme("auto"); });
+  applyTheme(getThemeChoice());
 
   /* ---------- The Protogen orb: a rotating sphere of dots ---------- */
   const golden = Math.PI * (3 - Math.sqrt(5));
@@ -222,6 +245,25 @@
     orbs.forEach(o => { if (o.canvas.offsetParent) draw(o, t); });
   }
   requestAnimationFrame(frame);
+
+  /* ---------- Safe doors for commands.js (voice / text control) ---------- */
+  const ABOUT_TEXT = "Protogen AI — an intelligent voice companion. Created by Martin Lutherking Owino.";
+  const leaveHome = () => { closeMenu(); assistant.removeAttribute("data-home"); };
+  window.ProtogenNav = Object.freeze({
+    go: name => { if (pages.includes(name)) { leaveHome(); setView(name); } },
+    voice: () => { leaveHome(); openVoice(); },
+    chat: () => { leaveHome(); setView("chat"); },
+    home: () => { closeMenu(); setView("voice"); assistant.setAttribute("data-home", ""); $("composer").hidden = false; },
+    back: () => $("backButton").click(),
+    about: () => { leaveHome(); setView("about"); },
+    newChat: () => {
+      leaveHome(); setView("chat");
+      if (typeof window.protogenResetChat === "function") window.protogenResetChat();
+      $("question").focus();
+    },
+    clear: () => { if (typeof window.protogenResetChat === "function") window.protogenResetChat(); },
+    sports: () => { window.location.href = "./sports.html"; }
+  });
 
   setView("voice");   // the Voice screen is the default home screen
   getStatus();
