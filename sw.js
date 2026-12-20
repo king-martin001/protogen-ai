@@ -1,90 +1,70 @@
 
-/*
-  PROTOGEN AI — SERVICE WORKER
-  Offline website cache for localhost and GitHub Pages.
+"use strict";
 
-  Whenever you publish important file changes, change CACHE_NAME
-  from protogen-savage-v1 to protogen-savage-v2, then v3, etc.
-*/
+// PROTOGEN AI — Updated offline cache
+const CACHE_NAME = "protogen-savage-v2";
 
-const CACHE_NAME = "protogen-savage-v1";
-
-const APP_FILES = [
-  "./",
-  "./index.html",
-  "./style.css",
-  "./script.js",
-  "./roast-engine.js",
-  "./roasts.json"
-];
-
-// Install: download and store the important app files.
+// Install immediately and replace older service workers.
 self.addEventListener("install", event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_FILES))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(self.skipWaiting());
 });
 
-// Activate: remove old versions of the app cache.
+// Remove old Protogen caches and take control.
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(cacheNames => {
-        return Promise.all(
-          cacheNames
-            .filter(name => name !== CACHE_NAME)
+      .then(names =>
+        Promise.all(
+          names
+            .filter(name => name.startsWith("protogen-savage-") && name !== CACHE_NAME)
             .map(name => caches.delete(name))
-        );
-      })
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
 
-// Fetch: serve saved files first, then try the internet.
+// Network-first: always check for the latest online version.
 self.addEventListener("fetch", event => {
   const request = event.request;
 
   if (request.method !== "GET") return;
 
-  const requestURL = new URL(request.url);
+  const url = new URL(request.url);
 
-  // Only cache files belonging to this website.
-  if (requestURL.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache API responses or streaming requests.
+  if (url.pathname.startsWith("/api/")) return;
 
   event.respondWith(
-    caches.match(request, { ignoreSearch: true })
-      .then(cachedResponse => {
-        if (cachedResponse) {
-          return cachedResponse;
+    fetch(request)
+      .then(response => {
+        if (response && response.ok && response.status === 200) {
+          const copy = response.clone();
+
+          caches.open(CACHE_NAME)
+            .then(cache => cache.put(request, copy))
+            .catch(() => {});
         }
 
-        return fetch(request)
-          .then(networkResponse => {
-            if (networkResponse && networkResponse.ok) {
-              const responseCopy = networkResponse.clone();
+        return response;
+      })
+      .catch(async () => {
+        // If offline, use the saved version.
+        const cached = await caches.match(request);
 
-              caches.open(CACHE_NAME)
-                .then(cache => cache.put(request, responseCopy));
-            }
+        if (cached) return cached;
 
-            return networkResponse;
-          })
-          .catch(() => {
-            // When offline, return the saved home page for navigation.
-            if (request.mode === "navigate") {
-              return caches.match("./index.html");
-            }
+        if (request.mode === "navigate") {
+          return await caches.match("./index.html") ||
+            new Response("Protogen is offline.", { status: 503 });
+        }
 
-            return new Response(
-              "This Protogen resource is not available offline yet.",
-              {
-                status: 503,
-                statusText: "Offline"
-              }
-            );
-          });
+        return new Response("This resource is unavailable offline.", {
+          status: 503,
+          statusText: "Offline"
+        });
       })
   );
 });
